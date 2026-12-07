@@ -5,9 +5,9 @@ import { Board } from '../engine/board.js';
 
 export function pickLetter() {
   return new Promise(resolve => {
-    const dlg = h('dialog', { class: 'dlg' }, h('h3', {}, 'เลือกตัวอักษรสำหรับ Blank'),
+    const dlg = h('dialog', { class: 'dlg' }, h('h3', {}, 'Choose a letter for the blank'),
       h('div', { class: 'letters' }, ...[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(l => h('button', { class: 'btn sm', onClick: () => { dlg.close(); resolve(l); } }, l))),
-      h('button', { class: 'btn ghost', onClick: () => { dlg.close(); resolve(null); } }, 'ยกเลิก'));
+      h('button', { class: 'btn ghost', onClick: () => { dlg.close(); resolve(null); } }, 'Cancel'));
     document.body.append(dlg); dlg.addEventListener('close', () => { dlg.remove(); resolve(null); }); dlg.showModal();
   });
 }

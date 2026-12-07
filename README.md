@@ -23,7 +23,7 @@ needs to replace `src/ui/*`. Types are expressed as JSDoc rather than TypeScript
 analyzer). Click a rack tile, then a board square (blank: pick its letter). The live preview shows score and words; words not in the
 lexicon are rejected on submit (no challenge system). Exchange, pass and resign are supported; the game ends when a player goes out
 or after six scoreless turns, with standard end-of-game scoring. A finished game exports a GCG and one click sends it to the full
-review ("วิเคราะห์เกมนี้"), and it is saved to Game History.
+review ("Analyze this game"), and it is saved to Game History.
 
 ## Analyze input modes
 Settings → *Analyze Input Mode* (also a switch at the top of the Analyze page):
@@ -59,6 +59,12 @@ server/serve.js, scripts/ (build, sample game generator), cli/analyze.js, tests/
   flagged "approximate" when the limit is hit).
 * **Adapter**: `src/ui/engine-client.js` is the only place the UI touches the engine. To use Macondo/MAGPIE implement the same
   functions (`loadLexicon`, `analyze`, `cancel`, `lookup`) against an HTTP/CLI wrapper and return the same result JSON.
+
+## Review UI
+
+- **Summary** tab: accuracy rings are colour-banded (Great >= 90%, Good 80-89, Fair 65-79, Weak 50-64, Poor < 50) with a legend; every move class shows its count and share of moves; charts show a hover crosshair + tooltip (turn, each player value, the move played and its rating) and clicking a point opens that turn.
+- **Move** tab: a plain-English "Why this move was not the best" card (`src/engine/explain.js`) built only from engine output: points gap, tiles kept (vowel/consonant balance, duplicates, S/blank spent), missed bingo, endgame and win-chance effects, plus a one-line lesson.
+- The whole interface is in English.
 
 ## Rust / WebAssembly engine (optional)
 

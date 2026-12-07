@@ -13,12 +13,12 @@ export const subscribe = (f) => { subs.add(f); return () => subs.delete(f); };
 export function applyTheme() { document.documentElement.setAttribute('data-theme', settings.theme === 'light' ? 'light' : 'dark'); }
 
 export const CLASS_INFO = {
-  Best: { label: 'Best Move', th: 'ดีที่สุด', sym: '★', css: 'best' },
-  Excellent: { label: 'Excellent', th: 'ยอดเยี่ยม', sym: '!', css: 'excellent' },
-  Good: { label: 'Good', th: 'ดี', sym: '✓', css: 'good' },
-  Inaccuracy: { label: 'Inaccuracy', th: 'ไม่แม่นยำเล็กน้อย', sym: '?!', css: 'inaccuracy' },
-  Mistake: { label: 'Mistake', th: 'พลาด', sym: '?', css: 'mistake' },
-  Blunder: { label: 'Blunder', th: 'พลาดหนัก', sym: '??', css: 'blunder' },
+  Best: { label: 'Best Move', th: 'Best', sym: '★', css: 'best' },
+  Excellent: { label: 'Excellent', th: 'Excellent', sym: '!', css: 'excellent' },
+  Good: { label: 'Good', th: 'Good', sym: '✓', css: 'good' },
+  Inaccuracy: { label: 'Inaccuracy', th: 'Slightly inaccurate', sym: '?!', css: 'inaccuracy' },
+  Mistake: { label: 'Mistake', th: 'Mistake', sym: '?', css: 'mistake' },
+  Blunder: { label: 'Blunder', th: 'Blunder', sym: '??', css: 'blunder' },
 };
 
 let toastEl = null;
