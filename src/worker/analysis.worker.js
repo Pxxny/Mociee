@@ -5,7 +5,7 @@ import { LeaveModel } from '../engine/leave.js';
 import { GameState } from '../engine/game.js';
 import { instantiateWasm, loadLexiconWasm, analyzeGameWasm } from '../engine/wasm-engine.js';
 
-let lex = null, leave = new LeaveModel(), cancelled = false, game = null, wasm = null;
+let wasmError = null, lex = null, leave = new LeaveModel(), cancelled = false, game = null, wasm = null;
 const post = (m) => self.postMessage(m);
 const need = () => { if (!lex) throw new Error('Lexicon not loaded'); };
 
@@ -19,13 +19,13 @@ self.onmessage = async (e) => {
         if (!res.ok) throw new Error(`Lexicon ${m.name} not found (${res.status})`);
         const text = await res.text();
         lex = Lexicon.fromText(m.name, text);
-        wasm = null;
+        wasm = null; wasmError = null;
         try { // optional Rust/WASM engine (src/wasm/scrabble_engine.wasm); silently falls back to the JS engine
           const ex = await instantiateWasm(new URL('../wasm/scrabble_engine.wasm', import.meta.url));
           loadLexiconWasm(ex, m.name, text); wasm = ex;
-        } catch { wasm = null; }
+        } catch (e) { wasm = null; wasmError = String(e && e.message || e); }
         leave = m.leaveTable ? LeaveModel.withTable(m.leaveTable, 'uploaded') : new LeaveModel();
-        post({ type: 'ready', id: m.id, name: m.name, size: lex.size, nodes: lex.nodeCount, ms: Math.round(performance.now() - t0), leave: leave.description, leaveSource: leave.source, engine: wasm && leave.source === 'heuristic' ? 'rust-wasm' : 'js' });
+        post({ type: 'ready', id: m.id, name: m.name, size: lex.size, nodes: lex.nodeCount, ms: Math.round(performance.now() - t0), leave: leave.description, leaveSource: leave.source, engine: wasm && leave.source === 'heuristic' ? 'rust-wasm' : 'js', wasmError });
         break;
       }
       case 'cancel': cancelled = true; break;

@@ -120,7 +120,7 @@ function inputView() {
     h('div', { class: 'engine-note' },
       h('div', {}, '🔤 Lexicon: ', h('b', {}, set.lexicon), ' · ', st.state === 'ready' ? `โหลดแล้ว ${st.size.toLocaleString()} คำ` : st.state === 'loading' ? 'กำลังโหลด…' : st.state === 'error' ? `ผิดพลาด: ${st.error}` : 'จะโหลดเมื่อเริ่มวิเคราะห์'),
       h('div', {}, '⚙️ โหมด: ', h('b', {}, set.evaluationMode === 'static' ? 'Static Evaluation (ไม่มี Win Probability)' : `Simulation (${set.analysisDepth}-ply, ${set.simulationCount} trials × ${set.topCandidates} candidates)`)),
-      h('div', {}, '🦀 Engine: ', h('b', {}, st.engine === 'rust-wasm' ? 'Rust/WASM (Static review)' : 'JavaScript'), st.engine === 'rust-wasm' ? ' · Simulation ใช้ JavaScript' : st.state === 'ready' ? ' · ไม่พบ src/wasm/scrabble_engine.wasm จึงใช้ JS (ผลเหมือนกัน)' : ''),
+      h('div', {}, '🦀 Engine: ', h('b', {}, st.engine === 'rust-wasm' ? 'Rust/WASM (Static review)' : 'JavaScript'), st.engine === 'rust-wasm' ? ' · Simulation ใช้ JavaScript' : st.state === 'ready' ? ` · โหลด WASM ไม่สำเร็จ จึงใช้ JS (ผลเหมือนกัน): ${st.wasmError || 'ไม่ทราบสาเหตุ'}` : ''),
       h('div', {}, '📊 Leave values: ', st.leave)));
 }
 

@@ -36,7 +36,7 @@ export async function loadLexicon(name, leaveTable = null) {
   setStatus({ state: 'loading', lexicon: name });
   try {
     const r = await call({ type: 'init', name, url: new URL(`data/${name}.txt`, document.baseURI).href, leaveTable });
-    setStatus({ state: 'ready', engine: r.engine, lexicon: r.name, size: r.size, ms: r.ms, leave: r.leave, leaveSource: r.leaveSource, error: null });
+    setStatus({ state: 'ready', engine: r.engine, wasmError: r.wasmError, lexicon: r.name, size: r.size, ms: r.ms, leave: r.leave, leaveSource: r.leaveSource, error: null });
     return r;
   } catch (e) { setStatus({ state: 'error', error: e.message }); throw e; }
 }
