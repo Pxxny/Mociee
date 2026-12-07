@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS = {
   showWinProbability: true,
   showEquity: true,
   theme: 'dark',
+  inputMode: 'gcg',              // Analyze page: 'gcg' | 'manual' (place tiles on a board)
   // equity-loss thresholds (points). loss <= value -> class
   thresholds: { best: 0.05, excellent: 2, good: 5, inaccuracy: 12, mistake: 25 },
   accuracyTau: 45,               // move accuracy = 100 * exp(-loss / tau)

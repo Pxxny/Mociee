@@ -36,7 +36,7 @@ function expand(counts, draw) { const a = []; for (let i = 0; i < 27; i++) for (
 /**
  * @returns {Promise<Array<{index,mean,se,n,winPct,pruned}>>}
  */
-export async function simulate({ board, rack, unseen, candidates, lex, leave, iterations = 50, plies = 2, lead = 0, seed = 1, protect = new Set(), shouldCancel = () => false, yieldFn = null }) {
+export async function simulate({ board, rack, unseen, candidates, lex, leave, iterations = 50, plies = 2, lead = 0, seed = 1, protect = new Set(), shouldCancel = () => false, yieldFn = null, onTick = null }) {
   const pool = expand(unseen);
   const st = candidates.map(() => ({ xs: [], active: true, wins: 0 }));
   const k = Math.min(7, pool.length);
@@ -83,6 +83,7 @@ export async function simulate({ board, rack, unseen, candidates, lex, leave, it
         if (m < -2.58 * se) S.active = false;
       });
     }
+    if (onTick) onTick(s + 1, iterations, st.filter(x => x.active).length);
     if (yieldFn && s % 5 === 4) await yieldFn();
   }
   return st.map((S, i) => {

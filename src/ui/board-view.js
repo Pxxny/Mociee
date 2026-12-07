@@ -4,10 +4,14 @@ import { PREMIUM, PREMIUM_NAMES, TILE_VALUES } from '../engine/constants.js';
 const CELL = 40, M = 26, N = 15, W = M * 2 + CELL * N;
 
 /** Creates the SVG board. Returns { el, update({board, highlight, ghost, cross, phony, dim}) } */
-export function createBoard() {
+export function createBoard({ onSquare } = {}) {
   const svg = s('svg', { viewBox: `0 0 ${W} ${W}`, class: 'board-svg', role: 'img', 'aria-label': 'Scrabble board 15x15' });
-  const gSq = s('g'), gLab = s('g'), gTiles = s('g'), gOver = s('g');
-  svg.append(gSq, gLab, gTiles, gOver);
+  const gSq = s('g'), gLab = s('g'), gTiles = s('g'), gOver = s('g'), gHit = s('g');
+  svg.append(gSq, gLab, gTiles, gOver, gHit);
+  if (onSquare) for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const hit = s('rect', { x: M + c * CELL, y: M + r * CELL, width: CELL, height: CELL, class: 'hit' });
+    hit.addEventListener('click', () => onSquare(r, c)); gHit.append(hit);
+  }
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
     const p = PREMIUM[r * N + c];
     const x = M + c * CELL, y = M + r * CELL;

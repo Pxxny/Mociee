@@ -1,6 +1,7 @@
 // Game review: replays a GCG and evaluates every turn with the engine.
 import { DEFAULT_SETTINGS, ENGINE_VERSION, CLASSES, BLANK } from './constants.js';
 import { parseGcg, replayGame, unseenCounts } from './gcg.js';
+import { Board } from './board.js';
 import { generateMoves, movePlaced } from './movegen.js';
 import { rankCandidates, equityOfPlay, rackFromString, subtractUsed } from './equity.js';
 import { LeaveModel, rackValue, leaveKey } from './leave.js';
@@ -20,7 +21,7 @@ export const moveAccuracy = (loss, tau) => 100 * Math.exp(-Math.max(0, loss) / t
 
 const r1 = (x) => (x === null || x === undefined ? null : Math.round(x * 100) / 100);
 
-function describe(board, m, withCross = false) {
+export function describe(board, m, withCross = false) {
   const d = { type: m.type, score: m.score, used: m.used, leave: m.leave, leaveValue: r1(m.leaveValue), adj: r1(m.adj), equity: r1(m.equity), nTiles: m.nTiles };
   if (m.simMean !== undefined) { d.simEquity = r1(m.simMean); d.simSE = r1(m.simSE); d.simN = m.simN; d.winPct = m.winPct === null ? null : r1(m.winPct * 100); }
   if (m.egValue !== undefined) { d.endgameValue = r1(m.egValue); d.endgameExact = m.egExact; }
@@ -56,7 +57,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 export async function analyzeGame(gcgText, lex, opts = {}) {
   const settings = { ...DEFAULT_SETTINGS, ...(opts.settings || {}), thresholds: { ...DEFAULT_SETTINGS.thresholds, ...((opts.settings || {}).thresholds || {}) } };
   const leave = opts.leave || new LeaveModel();
-  const onProgress = opts.onProgress || (() => {}), shouldCancel = opts.shouldCancel || (() => false);
+  const onProgress = opts.onProgress || (() => {}), onStage = opts.onStage || (() => {}), shouldCancel = opts.shouldCancel || (() => false);
   const parsed = parseGcg(gcgText);
   const rep = replayGame(parsed, lex);
   const warnings = rep.warnings.map(w => w.message);
@@ -80,7 +81,8 @@ export async function analyzeGame(gcgText, lex, opts = {}) {
       words: t.words || [], exchanged: t.exchanged || null, warnings: t.warnings.slice(), analysis: null,
     };
     turnsOut.push(out);
-    out.analysis = await analyzeTurn(rep, i, t, lex, leave, settings, sim, shouldCancel);
+    onStage({ idx: i, total, step: 'start', kind: t.kind, word: t.word, pos: t.pos, score: t.score, rack: t.rack, player: t.player, phony: t.phony });
+    out.analysis = await analyzeTurn(rep, i, t, lex, leave, settings, sim, shouldCancel, (st) => onStage({ idx: i, total, ...st }));
     onProgress({ done: i + 1, total, turn: out });
     await tick();
   }
@@ -95,7 +97,7 @@ export async function analyzeGame(gcgText, lex, opts = {}) {
   return result;
 }
 
-async function analyzeTurn(rep, i, t, lex, leave, S, sim, shouldCancel) {
+async function analyzeTurn(rep, i, t, lex, leave, S, sim, shouldCancel, stage = () => {}) {
   const skip = (reason) => ({ status: 'skipped', reason });
   if (!t.rack) return skip('No rack in GCG for this turn');
   if (t.kind === 'exchange' && !t.exchanged) return skip('Exchange does not list tiles (only a count); leave cannot be evaluated');
@@ -111,8 +113,12 @@ async function analyzeTurn(rep, i, t, lex, leave, S, sim, shouldCancel) {
   const flags = [];
   if (neg) flags.push('Tile accounting inconsistent (more tiles seen than exist); unseen pool clamped');
 
+  stage({ step: 'unseen', bag, unseen: unseenTotal });
+  stage({ step: 'movegen', rack: t.rack });
   const plays = generateMoves(board, rack, lex);
+  stage({ step: 'ranking', count: plays.length });
   const ranked = rankCandidates(plays, rack, ctx);
+  stage({ step: 'ranked', count: plays.length, best: ranked[0].type === 'play' ? ranked[0].word : ranked[0].type, bestScore: ranked[0].score, bestEquity: Math.round(ranked[0].equity * 10) / 10 });
 
   // actual move
   let am = actualAsMove(t, rack);
@@ -150,7 +156,8 @@ async function analyzeTurn(rep, i, t, lex, leave, S, sim, shouldCancel) {
     const prevCum = i > 0 ? rep.turns[i - 1].cum : [0, 0];
     const leadBefore = t.player === 0 ? prevCum[0] - prevCum[1] : prevCum[1] - prevCum[0];
     const simCands = cands.map(c => (c.type === 'phony' ? { ...c, type: 'pass' } : c));
-    const res = await simulate({ board, rack, unseen: un, candidates: simCands, lex, leave, iterations: S.simulationCount, plies: S.analysisDepth, lead: leadBefore, seed: S.seed + i, protect: new Set([ai]), shouldCancel, yieldFn: tick });
+    stage({ step: 'sim', trial: 0, trials: S.simulationCount, candidates: simCands.length, plies: S.analysisDepth });
+    const res = await simulate({ onTick: (k, n, active) => stage({ step: 'sim', trial: k, trials: n, candidates: simCands.length, active, plies: S.analysisDepth }), board, rack, unseen: un, candidates: simCands, lex, leave, iterations: S.simulationCount, plies: S.analysisDepth, lead: leadBefore, seed: S.seed + i, protect: new Set([ai]), shouldCancel, yieldFn: tick });
     res.forEach((r, k) => { cands[k].simMean = r.mean; cands[k].simSE = r.se; cands[k].simN = r.n; cands[k].winPct = r.winPct; cands[k].pruned = r.pruned; });
     const valid = cands.filter(c => c.simMean !== null && c.simMean !== undefined);
     valid.sort((a, b) => b.simMean - a.simMean);
@@ -166,6 +173,7 @@ async function analyzeTurn(rep, i, t, lex, leave, S, sim, shouldCancel) {
     let ai = cands.findIndex(m => actualEq.type === 'play' && m.type === 'play' && m.word === actualEq.word && m.row === actualEq.row && m.col === actualEq.col && m.dir === actualEq.dir);
     if (am.type === 'pass' || actualEq.type === 'phony') ai = cands.findIndex(m => m.type === 'pass');
     if (ai < 0) { cands.push({ ...actualEq }); ai = cands.length - 1; }
+    stage({ step: 'endgame', candidates: cands.length, depth: S.endgameDepth });
     const sr = solveEndgame({ board, myRack: rack, oppRack: un, lex, roots: cands.map(c => (c.type === 'phony' ? { ...c, type: 'pass', used: '' } : c)), depth: S.endgameDepth, breadth: S.endgameBreadth });
     sr.forEach((r, k) => { cands[k].egValue = r.value; cands[k].egExact = r.exact; cands[k].simMean = r.value; cands[k].simSE = null; cands[k].simN = 1; });
     const valid = cands.filter(c => c.egValue !== null && c.egValue !== undefined);
@@ -178,6 +186,7 @@ async function analyzeTurn(rep, i, t, lex, leave, S, sim, shouldCancel) {
     flags.push(`Endgame search depth ${S.endgameDepth}, breadth ${S.endgameBreadth}: ${valid.every(c => c.egExact) ? 'exact' : 'depth/node limited (approximate)'}`);
   }
 
+  stage({ step: 'classify' });
   const bestVal = lossBase(bestC), actVal = lossBase(actualC);
   let loss = bestVal - actVal;
   if (loss < 0) { if (loss < -0.05 && method === 'static') flags.push('Played move scores above the engine best (lexicon difference or engine limitation)'); loss = 0; }
@@ -228,4 +237,20 @@ export function summarize(res) {
     score: res.meta.finalScores[i], bingos: P.bingos, phonies: P.phonies,
   }));
   return sum;
+}
+
+/** Static best-move search for a single position (used by the manual-entry mode). */
+export function analyzePosition(boardRows, rackStr, lex, leave, topN = 10) {
+  const board = Board.fromRows(boardRows);
+  const rack = rackFromString(rackStr);
+  let n = 0; for (let i = 0; i < 27; i++) n += rack[i];
+  if (n < 1 || n > 7) throw new Error('Rack must have 1-7 tiles');
+  const un = unseenCounts(board, rack);
+  const over = []; for (let i = 0; i < 27; i++) if (un[i] < 0) { over.push(i === 26 ? '?' : String.fromCharCode(65 + i)); un[i] = 0; }
+  let unseen = 0; for (let i = 0; i < 27; i++) unseen += un[i];
+  const bag = Math.max(0, unseen - 7);
+  const ctx = { leave, bag, oppRackValue: bag === 0 ? rackValue(un) : 0 };
+  const plays = generateMoves(board, rack, lex);
+  const ranked = rankCandidates(plays, rack, ctx);
+  return { bag, unseen, legalPlays: plays.length, tileWarning: over.length ? `More ${over.join(',')} tiles than exist in the set` : null, top: ranked.slice(0, topN).map(m => describe(board, m, true)), method: 'static', leaveModel: leave.description };
 }

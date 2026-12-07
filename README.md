@@ -6,7 +6,7 @@ move, measure equity loss, classify each move (Best → Blunder), and summarise 
 ## Quick start
 ```bash
 npm start            # http://localhost:5173  (dev server, no install needed)
-npm test             # 38 unit/property tests (node:test)
+npm test             # 44 unit/property tests (node:test)
 npm run build        # copies the runtime into dist/   ->  npm run preview
 npm run analyze -- samples/selfplay-sample.gcg [--sim] [--json out.json]   # CLI review
 npm run sample -- 7 samples/new.gcg          # generate a legal self-play game
@@ -18,12 +18,26 @@ The build environment had no network access for `npm install`, so the app is dep
 helper (`src/ui/dom.js`), hand-written SVG charts and CSS. Nothing in the engine depends on the UI, so a React/Vite port only
 needs to replace `src/ui/*`. Types are expressed as JSDoc rather than TypeScript for the same reason.
 
+## Play vs Bot
+`#/play`: play a real game on the 15x15 board against a bot (Easy / Medium / Strong; all use the same move generator and equity as the
+analyzer). Click a rack tile, then a board square (blank: pick its letter). The live preview shows score and words; words not in the
+lexicon are rejected on submit (no challenge system). Exchange, pass and resign are supported; the game ends when a player goes out
+or after six scoreless turns, with standard end-of-game scoring. A finished game exports a GCG and one click sends it to the full
+review ("วิเคราะห์เกมนี้"), and it is saved to Game History.
+
+## Analyze input modes
+Settings → *Analyze Input Mode* (also a switch at the top of the Analyze page):
+* **GCG (original)** - paste or choose a `.gcg` file.
+* **Manual (easy)** - enter the game turn by turn: type that turn's rack, place tiles on the board, *Add move* (pass/exchange too,
+  undo supported). It builds a GCG internally (Export GCG available) and runs the same analysis. The same screen has
+  *Find best moves* for the current board + rack (static equity, click a row to preview it on the board).
+
 ## Structure
 ```
 index.html, styles.css
-src/engine/   constants, lexicon (compact trie), board, scoring, movegen, leave, equity, gcg, sim, endgame, review
+src/engine/   constants, lexicon (compact trie), board, scoring, movegen, leave, equity, gcg, sim, endgame, review, game (playable state + bots)
 src/worker/   analysis.worker.js  - runs the engine off the UI thread (progress + cancel + word lookup)
-src/ui/       engine-client.js (adapter), analyze.js, pages.js (home/history/stats/settings), board-view, charts, db (IndexedDB), store
+src/ui/       engine-client.js (adapter), analyze.js, manual.js, play.js, editor.js, pages.js (home/history/stats/settings), board-view, charts, db (IndexedDB), store
 server/serve.js, scripts/ (build, sample game generator), cli/analyze.js, tests/, samples/, data/CSW24.txt
 ```
 
@@ -57,5 +71,5 @@ exchanges that give only a count, turns without a rack, and everything after an 
   from Static mode are indicative, not Macondo-grade. Simulation improves this but is ply-limited.
 * Opponent-rack inference from previous plays is not implemented (racks are sampled uniformly from unseen tiles).
 * Word definitions are unavailable (the lexicon file has words only); anagrams and hooks work.
-* Manual game entry (non-GCG) is not implemented yet. Analysis of a long game in Simulation mode takes minutes (runs in a worker, cancellable).
+* Bots do not bluff/challenge and never play phonies; the Strong bot is the same static-equity player the analyzer uses, so it is strong but not a Macondo-level simulator. Analysis of a long game in Simulation mode takes minutes (runs in a worker, cancellable).
 * Settings are stored in `localStorage`, history in IndexedDB (browser-local).

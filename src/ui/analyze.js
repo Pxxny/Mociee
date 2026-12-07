@@ -6,8 +6,11 @@ import * as engine from './engine-client.js';
 import * as db from './db.js';
 import { parseGcg, rebuildBoard } from '../engine/gcg.js';
 import { CLASSES } from '../engine/constants.js';
+import { manualView } from './manual.js';
+import { setSettings } from './store.js';
 
 const S = { gcg: '', result: null, turns: [], meta: null, running: false, progress: { done: 0, total: 0 }, complete: false, cur: 0, preview: null, tab: 'move', playing: false, cross: false, recordId: null, error: null, lenSel: null };
+const STAGE = { cur: null, turn: null, log: [] };
 let root = null, boardCtl = null, timer = null, raf = 0, keyHandler = null;
 const SAMPLES = [['selfplay-sample.gcg', 'เกมตัวอย่าง 1 (self-play)'], ['selfplay-sample-2.gcg', 'เกมตัวอย่าง 2 (self-play)'], ['spec-example.gcg', 'ตัวอย่างจาก Brief (มี warning)']];
 export const hasGame = () => S.turns.length > 0 || S.running;
@@ -49,12 +52,19 @@ export async function runAnalysis(gcg, { recordId = null } = {}) {
   stopPlay();
   const parsed = parseGcg(gcg);
   if (!parsed.events.length) { toast('ไม่พบ Turn ใน GCG นี้ - ตรวจสอบรูปแบบไฟล์', 'error'); S.error = 'GCG ไม่มีรายการ Turn ที่อ่านได้' + (parsed.errors[0] ? ` (${parsed.errors[0].message})` : ''); schedule(); return; }
+  STAGE.cur = { step: 'lexicon' }; STAGE.turn = null; STAGE.log = [];
   Object.assign(S, { gcg, result: null, turns: [], meta: { players: parsed.players }, running: true, complete: false, cur: 0, preview: null, tab: 'move', recordId, error: null, progress: { done: 0, total: parsed.events.length } });
   schedule();
   try {
     const st = engine.getStatus();
     if (st.state !== 'ready' || st.lexicon !== set.lexicon) await engine.loadLexicon(set.lexicon, (await db.getPref('leaveTable')) || null);
-    const res = await engine.analyze(gcg, set, ({ done, total, turn }) => { S.turns[turn.idx] = turn; S.progress = { done, total }; if (S.cur === 0 || S.cur === turn.idx - 1) S.cur = Math.max(S.cur, 0); schedule(); });
+    const res = await engine.analyze(gcg, set, (m) => {
+      if (m.type === 'stage') { if (m.step === 'start') STAGE.turn = m; STAGE.cur = m; schedule(); return; }
+      const { done, total, turn } = m; S.turns[turn.idx] = turn; S.progress = { done, total };
+      const a = turn.analysis;
+      STAGE.log.push(a?.status === 'done' ? `Turn ${turn.idx + 1} ✓ ${a.actual.word} (${a.actual.score}) เทียบ best ${a.best.word} (${a.best.score}) → ${a.classification}, loss ${a.loss}` : `Turn ${turn.idx + 1} ข้าม: ${a?.reason}`);
+      if (STAGE.log.length > 6) STAGE.log.shift(); schedule();
+    });
     S.result = res; S.turns = res.turns; S.meta = res.meta; S.complete = res.complete; S.running = false;
     if (!res.complete) toast('ยกเลิกการวิเคราะห์ - ผลที่แสดงยังไม่สมบูรณ์ และไม่ถูกบันทึก', 'info');
     else {
@@ -80,7 +90,7 @@ function makeRecord(res, gcg, id) {
 function render() {
   if (!root) return;
   clear(root);
-  if (!S.turns.length && !S.running) { root.append(inputView()); return; }
+  if (!S.turns.length && !S.running) { root.append(modeSwitch(), getSettings().inputMode === 'manual' ? manualView((g) => runAnalysis(g), render) : inputView()); return; }
   root.append(h('div', { class: 'analyze' },
     header(),
     h('div', { class: 'a-main' }, leftPane(), rightPane()),
@@ -88,6 +98,11 @@ function render() {
   updateBoard();
 }
 
+function modeSwitch() {
+  const m = getSettings().inputMode;
+  const b = (k, label, desc) => h('button', { role: 'tab', 'aria-selected': m === k, class: `seg ${m === k ? 'on' : ''}`, onClick: () => { setSettings({ inputMode: k }); render(); } }, h('b', {}, label), h('span', { class: 'muted small' }, desc));
+  return h('div', { class: 'segs', role: 'tablist', 'aria-label': 'Analyze input mode' }, b('gcg', 'แบบเดิม: Import GCG', 'วางหรือเลือกไฟล์ GCG'), b('manual', 'แบบง่าย: กรอกบนกระดาน', 'วาง tile เองทีละ Turn ไม่ต้องมี GCG'));
+}
 function inputView() {
   const set = getSettings(); const st = engine.getStatus();
   const ta = h('textarea', { class: 'gcg-in', rows: 12, placeholder: '#player1 nick Name\n#player2 nick Name\n>nick: AEINRST 8D RETAINS +66 66\n...\n\nวางเนื้อหา GCG ที่นี่ หรือเลือกไฟล์ .gcg', spellcheck: 'false' }, S.gcg);
@@ -109,7 +124,7 @@ function inputView() {
 }
 
 function header() {
-  const set = getSettings(); const { done, total } = S.progress;
+  const set = getSettings(); const done = S.progress.done; const total = STAGE.turn && S.running ? STAGE.turn.total : S.progress.total;
   const run = S.running;
   return h('div', { class: 'a-head' },
     h('div', {},
@@ -120,11 +135,38 @@ function header() {
       !run && S.gcg ? h('button', { class: 'btn', onClick: () => runAnalysis(S.gcg, { recordId: S.recordId }) }, 'วิเคราะห์ใหม่') : null,
       S.result && S.complete ? h('button', { class: 'btn', onClick: () => download(`scrabble-analysis-${Date.now()}.json`, JSON.stringify(S.result, null, 1)) }, 'Export JSON') : null,
       h('button', { class: 'btn ghost', onClick: () => { reset(); } }, 'เกมใหม่')),
-    run ? h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': done, 'aria-valuemax': total }, h('div', { style: { width: `${total ? done / total * 100 : 0}%` } }), h('span', {}, `กำลังวิเคราะห์ ${done}/${total} - ผลยังไม่ใช่ผลลัพธ์สุดท้าย`)) : null,
+    run ? h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': done, 'aria-valuemax': total }, h('div', { style: { width: `${total ? done / total * 100 : 0}%` } }), h('span', {}, `วิเคราะห์เสร็จแล้ว ${done}/${total} Turn - ผลยังไม่ใช่ผลลัพธ์สุดท้าย`)) : null,
+    run ? stagePanel() : null,
     S.result && !S.complete ? h('div', { class: 'alert warn' }, 'การวิเคราะห์ถูกยกเลิกกลางคัน: ผลด้านล่างยังไม่สมบูรณ์ (ไม่แสดง Accuracy/Dashboard)') : null,
     S.error ? h('div', { class: 'alert err' }, S.error) : null,
     ...(S.result?.unsupported || []).map(u => h('div', { class: 'alert err' }, '⛔ ' + u)),
     ...((S.result?.warnings || []).slice(0, 6).map(u => h('div', { class: 'alert warn' }, '⚠ ' + u))));
+}
+
+function stageText(st) {
+  const who = (p) => nameOf(p);
+  switch (st.step) {
+    case 'lexicon': return 'กำลังโหลดพจนานุกรมและสร้างโครงสร้างค้นหาคำ (trie)…';
+    case 'start': {
+      const mv = st.kind === 'play' ? `เล่น ${st.word.toUpperCase()} @${st.pos} (${st.score} คะแนน)${st.phony ? ' - ถูกท้าออก' : ''}` : st.kind === 'exchange' ? 'เปลี่ยน tile (Exchange)' : 'Pass';
+      return `Turn ${st.idx + 1}/${st.total}: ${who(st.player)} ${mv}${st.rack ? ` · Rack ${st.rack}` : ''}`;
+    }
+    case 'unseen': return `นับ tile ที่ยังไม่เห็น: ถุงเหลือ ${st.bag}, tile ที่ไม่เห็นทั้งหมด ${st.unseen} (ใช้สุ่ม Rack คู่ต่อสู้)`;
+    case 'movegen': return `Engine กำลังสร้างทุก Move ที่เป็นไปได้จาก Rack ${st.rack} บนกระดานตำแหน่งนี้ (ทั้งแนวนอน/แนวตั้ง, cross-checks)…`;
+    case 'ranking': return `พบ ${st.count.toLocaleString()} plays ที่ลงได้ - กำลังคำนวณ Static Equity (คะแนน + leave + endgame adj.) ของทุก Move…`;
+    case 'ranked': return `Move ที่ดีที่สุดตาม Static Equity: ${st.best.toString().toUpperCase()} (${st.bestScore} คะแนน, equity ${st.bestEquity}) จาก ${st.count.toLocaleString()} plays`;
+    case 'sim': return `Monte Carlo Simulation: trial ${st.trial}/${st.trials} · ประเมิน ${st.active ?? st.candidates}/${st.candidates} candidates · ${st.plies} ply (สุ่ม Rack คู่ต่อสู้จาก tile ที่ไม่เห็น)`;
+    case 'endgame': return `Endgame solver (alpha-beta, ลึก ${st.depth} ply): ค้นหา ${st.candidates} candidates โดยรู้ Rack คู่ต่อสู้แน่นอน…`;
+    case 'classify': return 'เทียบ Move ที่เล่นจริงกับ Best Move แล้วคำนวณ Equity Loss และจัดระดับ…';
+    default: return '';
+  }
+}
+function stagePanel() {
+  const st = STAGE.cur; if (!st) return null;
+  const sim = st.step === 'sim' ? h('div', { class: 'mini' }, h('div', { style: { width: `${st.trials ? st.trial / st.trials * 100 : 0}%` } })) : null;
+  const head = STAGE.turn && st.step !== 'lexicon' ? h('div', { class: 'stage-turn' }, stageText(STAGE.turn)) : null;
+  return h('div', { class: 'stage', 'aria-live': 'polite' }, head, h('div', { class: 'stage-now' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), st.step === 'start' ? 'เตรียมวิเคราะห์ Turn นี้…' : stageText(st)), sim,
+    STAGE.log.length ? h('ul', { class: 'stage-log' }, ...STAGE.log.map(l => h('li', {}, l))) : null);
 }
 
 function scoreBar() {
