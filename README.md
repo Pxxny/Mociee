@@ -70,7 +70,7 @@ Scope: **Core + Static Review**. Simulation (Monte Carlo) and Endgame still run 
   Commit that file so Vercel serves it (Vercel does not run cargo).
 - At startup the worker tries to load the .wasm. It is used for static review with heuristic leaves; otherwise (file missing, simulation mode,
   uploaded leave table, or any WASM error) it falls back to the JS engine automatically. The Analyze page shows which engine is active.
-- Note: the .wasm itself was not built or run in the authoring environment (no wasm32 target); the JS glue is tested against a mock backed by real Rust output.
+- `tests/wasm-real.test.js` runs the real compiled .wasm against the JS engine (identical results on the sample games).
 
 ## GCG support
 Players (`#player1 nick Name`), plays (`8D WORD`, `D8 WORD`, through tiles as `.` or `(AB)`, lowercase = blank), exchanges (`-ABC`),
