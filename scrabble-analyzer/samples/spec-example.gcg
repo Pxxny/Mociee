@@ -1,0 +1,8 @@
+#character-encoding UTF-8
+#player1 Player1 Player One
+#player2 Player2 Player Two
+#lexicon CSW24
+#title Example from the spec (score is intentionally off: rules give 66, not 68)
+«Player1: AEINRST 8D RETAINS +68 68»
+>Player2: DGHIOOU - +0 0
+>Player1: ?EELPTV 9C VELPtE +20 88

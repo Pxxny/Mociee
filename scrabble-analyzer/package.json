@@ -1,0 +1,17 @@
+{
+  "name": "scrabble-analyzer",
+  "version": "1.0.0",
+  "description": "Scrabble game review (GCG import, GADDAG-free trie move generator, static + Monte Carlo evaluation)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server/serve.js",
+    "dev": "node server/serve.js",
+    "build": "node scripts/build.js",
+    "preview": "node server/serve.js dist",
+    "test": "node --test tests/*.test.js",
+    "sample": "node scripts/make-sample-game.js",
+    "analyze": "node cli/analyze.js"
+  },
+  "engines": { "node": ">=18" }
+}
