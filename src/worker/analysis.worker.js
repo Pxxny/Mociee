@@ -3,8 +3,9 @@ import { Lexicon } from '../engine/lexicon.js';
 import { analyzeGame, analyzePosition } from '../engine/review.js';
 import { LeaveModel } from '../engine/leave.js';
 import { GameState } from '../engine/game.js';
+import { instantiateWasm, loadLexiconWasm, analyzeGameWasm } from '../engine/wasm-engine.js';
 
-let lex = null, leave = new LeaveModel(), cancelled = false, game = null;
+let lex = null, leave = new LeaveModel(), cancelled = false, game = null, wasm = null;
 const post = (m) => self.postMessage(m);
 const need = () => { if (!lex) throw new Error('Lexicon not loaded'); };
 
@@ -16,20 +17,31 @@ self.onmessage = async (e) => {
         const t0 = performance.now();
         const res = await fetch(m.url);
         if (!res.ok) throw new Error(`Lexicon ${m.name} not found (${res.status})`);
-        lex = Lexicon.fromText(m.name, await res.text());
+        const text = await res.text();
+        lex = Lexicon.fromText(m.name, text);
+        wasm = null;
+        try { // optional Rust/WASM engine (src/wasm/scrabble_engine.wasm); silently falls back to the JS engine
+          const ex = await instantiateWasm(new URL('../wasm/scrabble_engine.wasm', import.meta.url));
+          loadLexiconWasm(ex, m.name, text); wasm = ex;
+        } catch { wasm = null; }
         leave = m.leaveTable ? LeaveModel.withTable(m.leaveTable, 'uploaded') : new LeaveModel();
-        post({ type: 'ready', id: m.id, name: m.name, size: lex.size, nodes: lex.nodeCount, ms: Math.round(performance.now() - t0), leave: leave.description, leaveSource: leave.source });
+        post({ type: 'ready', id: m.id, name: m.name, size: lex.size, nodes: lex.nodeCount, ms: Math.round(performance.now() - t0), leave: leave.description, leaveSource: leave.source, engine: wasm && leave.source === 'heuristic' ? 'rust-wasm' : 'js' });
         break;
       }
       case 'cancel': cancelled = true; break;
       case 'analyze': {
         need(); cancelled = false;
-        const result = await analyzeGame(m.gcg, lex, {
-          settings: m.settings, leave,
+        const hooks = {
           onProgress: ({ done, total, turn }) => post({ type: 'progress', id: m.id, done, total, turn }),
           onStage: (st) => post({ type: 'stage', id: m.id, ...st }),
           shouldCancel: () => cancelled,
-        });
+        };
+        let result = null;
+        if (wasm && leave.source === 'heuristic' && m.settings?.evaluationMode !== 'simulation') {
+          try { result = await analyzeGameWasm(wasm, m.gcg, { lexName: lex.name, lexSize: lex.size, leaveDescription: leave.description, settings: m.settings, ...hooks }); }
+          catch (e) { wasm = null; result = null; } // a trapped WASM instance is unusable: fall back to JS for the rest of the session
+        }
+        if (!result) result = await analyzeGame(m.gcg, lex, { settings: m.settings, leave, ...hooks });
         post({ type: 'result', id: m.id, result });
         break;
       }

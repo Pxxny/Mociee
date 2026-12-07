@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(process.argv[2] && !/^\d+$/.test(process.argv[2]) ? process.argv[2] : path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const port = +(process.env.PORT || process.argv.find((a, i) => i > 1 && /^\d+$/.test(a)) || 5173);
 const ALLOW = ['index.html', 'styles.css', 'src', 'data', 'samples', 'favicon.ico'];
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.gcg': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.wasm': 'application/wasm', '.gcg': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
 
 http.createServer((req, res) => {
   try {

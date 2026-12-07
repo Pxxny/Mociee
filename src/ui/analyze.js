@@ -120,6 +120,7 @@ function inputView() {
     h('div', { class: 'engine-note' },
       h('div', {}, '🔤 Lexicon: ', h('b', {}, set.lexicon), ' · ', st.state === 'ready' ? `โหลดแล้ว ${st.size.toLocaleString()} คำ` : st.state === 'loading' ? 'กำลังโหลด…' : st.state === 'error' ? `ผิดพลาด: ${st.error}` : 'จะโหลดเมื่อเริ่มวิเคราะห์'),
       h('div', {}, '⚙️ โหมด: ', h('b', {}, set.evaluationMode === 'static' ? 'Static Evaluation (ไม่มี Win Probability)' : `Simulation (${set.analysisDepth}-ply, ${set.simulationCount} trials × ${set.topCandidates} candidates)`)),
+      h('div', {}, '🦀 Engine: ', h('b', {}, st.engine === 'rust-wasm' ? 'Rust/WASM (Static review)' : 'JavaScript'), st.engine === 'rust-wasm' ? ' · Simulation ใช้ JavaScript' : st.state === 'ready' ? ' · ไม่พบ src/wasm/scrabble_engine.wasm จึงใช้ JS (ผลเหมือนกัน)' : ''),
       h('div', {}, '📊 Leave values: ', st.leave)));
 }
 
@@ -129,7 +130,7 @@ function header() {
   return h('div', { class: 'a-head' },
     h('div', {},
       h('h2', {}, `${nameOf(0)} vs ${nameOf(1)}`),
-      h('div', { class: 'muted small' }, S.result ? `${S.result.lexicon} · ${S.result.mode === 'static' ? 'Static Evaluation' : 'Simulation + Endgame'} · Engine v${S.result.engineVersion} · ${S.result.leaveSource === 'table' ? 'trained leave table' : 'heuristic leaves'}` : `${set.lexicon} · กำลังวิเคราะห์…`)),
+      h('div', { class: 'muted small' }, S.result ? `${S.result.lexicon} · ${S.result.mode === 'static' ? 'Static Evaluation' : 'Simulation + Endgame'} · Engine v${S.result.engineVersion} (${S.result.engineImpl === 'rust-wasm' ? 'Rust/WASM' : 'JavaScript'}) · ${S.result.leaveSource === 'table' ? 'trained leave table' : 'heuristic leaves'}` : `${set.lexicon} · กำลังวิเคราะห์…`)),
     h('div', { class: 'row gap wrap' },
       run ? h('button', { class: 'btn danger', onClick: () => { engine.cancel(); } }, 'ยกเลิก') : null,
       !run && S.gcg ? h('button', { class: 'btn', onClick: () => runAnalysis(S.gcg, { recordId: S.recordId }) }, 'วิเคราะห์ใหม่') : null,

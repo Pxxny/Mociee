@@ -87,7 +87,7 @@ export async function analyzeGame(gcgText, lex, opts = {}) {
     await tick();
   }
   const result = {
-    version: 1, engineVersion: ENGINE_VERSION, createdAt: new Date().toISOString(), complete,
+    version: 1, engineVersion: ENGINE_VERSION, engineImpl: 'js', createdAt: new Date().toISOString(), complete,
     lexicon: lex.name, lexiconSize: lex.size, leaveModel: leave.description, leaveSource: leave.source,
     mode: settings.evaluationMode, settings: { ...settings },
     meta: { players: rep.players, title: rep.pragmas.title || '', description: rep.pragmas.description || '', date: rep.pragmas.date || '', finalScores: rep.finalScores },

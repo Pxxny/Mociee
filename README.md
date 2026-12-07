@@ -60,6 +60,18 @@ server/serve.js, scripts/ (build, sample game generator), cli/analyze.js, tests/
 * **Adapter**: `src/ui/engine-client.js` is the only place the UI touches the engine. To use Macondo/MAGPIE implement the same
   functions (`loadLexicon`, `analyze`, `cancel`, `lookup`) against an HTTP/CLI wrapper and return the same result JSON.
 
+## Rust / WebAssembly engine (optional)
+
+`engine-rs/` is a dependency-free Rust port of the core (lexicon trie, move generator, scoring, leaves, static equity, GCG replay, static review).
+Scope: **Core + Static Review**. Simulation (Monte Carlo) and Endgame still run in JavaScript.
+
+- Native parity: `npm run test:rust` builds the native binary and deep-compares its per-turn output to the JS engine (identical results).
+- Build the WASM: `rustup target add wasm32-unknown-unknown && npm run build:wasm` -> writes `src/wasm/scrabble_engine.wasm`.
+  Commit that file so Vercel serves it (Vercel does not run cargo).
+- At startup the worker tries to load the .wasm. It is used for static review with heuristic leaves; otherwise (file missing, simulation mode,
+  uploaded leave table, or any WASM error) it falls back to the JS engine automatically. The Analyze page shows which engine is active.
+- Note: the .wasm itself was not built or run in the authoring environment (no wasm32 target); the JS glue is tested against a mock backed by real Rust output.
+
 ## GCG support
 Players (`#player1 nick Name`), plays (`8D WORD`, `D8 WORD`, through tiles as `.` or `(AB)`, lowercase = blank), exchanges (`-ABC`),
 passes, lost challenges (`--`, removes the phony), `(challenge)`, `(time)`, end-rack lines, `« »` wrappers. Each play is re-scored by the
